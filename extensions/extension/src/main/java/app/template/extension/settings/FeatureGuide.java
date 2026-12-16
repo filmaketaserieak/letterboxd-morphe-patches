@@ -35,7 +35,7 @@ final class FeatureGuide {
                 + "The film needs an IMDb link and a connection. The first entries can load while you browse the film page.");
         view.guideEntry("Trakt sync",
                 "With Trakt sync installed, open Trakt sync in Mods and connect your account: create a free API app on Trakt, "
-                + "paste its Client ID and Secret, then approve the code at trakt.tv/activate. After that, marking a film "
+                + "paste its Client ID (and the Client Secret only if Trakt issued one), then approve the code at trakt.tv/activate. After that, marking a film "
                 + "watched on its Letterboxd page, or logging it from there, marks it watched on Trakt too (and so in Stremio). "
                 + "Opening a film you already watched changes nothing. A watch made without a connection is sent the next "
                 + "time you open a film page online.");

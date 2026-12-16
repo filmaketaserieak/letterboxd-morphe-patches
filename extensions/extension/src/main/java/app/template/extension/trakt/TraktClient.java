@@ -68,8 +68,14 @@ public final class TraktClient {
         }
     }
 
-    public static DeviceCode deviceCode(String clientId) throws IOException, ApiException {
-        Response response = post("/oauth/device/code", body("client_id", clientId), clientId, null);
+    /**
+     * Starts the device flow. Apps without a client secret pass a PKCE {@code challenge}; apps that
+     * still have a secret pass null and authenticate with it when polling.
+     */
+    public static DeviceCode deviceCode(String clientId, String challenge) throws IOException, ApiException {
+        Response response = post("/oauth/device/code", body("client_id", clientId,
+                "code_challenge", challenge, "code_challenge_method", challenge == null ? null : "S256"),
+                clientId, null);
         if (!response.ok()) {
             throw new ApiException(response.status, response.status == 403 || response.status == 401
                     ? "Trakt rejected this Client ID." : "Trakt couldn't start the connection. Try again.");
@@ -85,13 +91,14 @@ public final class TraktClient {
     }
 
     /**
-     * One poll of the device flow. Returns null while the user hasn't approved yet; throws for every
+     * One poll of the device flow ({@code clientSecret} or {@code verifier}, whichever the app uses; the
+     * other may be null or empty). Returns null while the user hasn't approved yet; throws for every
      * answer that ends the attempt (expired, denied, rejected credentials). A 429 means "slow down".
      */
-    public static Token pollToken(String clientId, String clientSecret, String deviceCode)
+    public static Token pollToken(String clientId, String clientSecret, String deviceCode, String verifier)
             throws IOException, ApiException {
         Response response = post("/oauth/device/token", body("code", deviceCode,
-                "client_id", clientId, "client_secret", clientSecret), clientId, null);
+                "client_id", clientId, "client_secret", clientSecret, "code_verifier", verifier), clientId, null);
         switch (response.status) {
             case 200: return token(response);
             case 400: return null;
@@ -144,7 +151,10 @@ public final class TraktClient {
     private static JSONObject body(String... pairs) {
         try {
             JSONObject json = new JSONObject();
-            for (int i = 0; i + 1 < pairs.length; i += 2) json.put(pairs[i], pairs[i + 1]);
+            // A secret or PKCE field that doesn't apply is left out of the request entirely.
+            for (int i = 0; i + 1 < pairs.length; i += 2) {
+                if (pairs[i + 1] != null && !pairs[i + 1].isEmpty()) json.put(pairs[i], pairs[i + 1]);
+            }
             return json;
         } catch (org.json.JSONException impossible) {
             throw new IllegalStateException(impossible);

@@ -63,15 +63,16 @@ public final class TraktStore {
         }
 
         JSONObject toJson() throws Exception {
-            return new JSONObject().put("clientId", clientId).put("clientSecret", clientSecret)
+            return new JSONObject().put("clientId", clientId).put("clientSecret", clientSecret == null ? "" : clientSecret)
                     .put("accessToken", accessToken).put("refreshToken", refreshToken)
                     .put("expiresAt", expiresAt).put("username", username == null ? "" : username);
         }
 
         static Credentials fromJson(JSONObject json) {
+            // Apps created recently have no client secret, so only the Client ID and tokens are required.
             String id = json.optString("clientId", ""), secret = json.optString("clientSecret", "");
             String access = json.optString("accessToken", ""), refresh = json.optString("refreshToken", "");
-            if (id.isEmpty() || secret.isEmpty() || access.isEmpty() || refresh.isEmpty()) return null;
+            if (id.isEmpty() || access.isEmpty() || refresh.isEmpty()) return null;
             String name = json.optString("username", "");
             return new Credentials(id, secret, access, refresh, json.optLong("expiresAt", 0),
                     name.isEmpty() ? null : name);
