@@ -11,10 +11,12 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Minimal Trakt API v2 client: OAuth device flow, token refresh, and {@code /sync/history}.
+ * OAuth requests use auth.trakt.tv; API requests use api.trakt.tv.
  * Every call blocks, so callers run it off the main thread.
  */
 public final class TraktClient {
     private static final String BASE = "https://api.trakt.tv";
+    private static final String AUTH = "https://auth.trakt.tv";
     private static final String USER_AGENT = "letterboxd-morphe-patches";
 
     private TraktClient() {}
@@ -68,14 +70,10 @@ public final class TraktClient {
         }
     }
 
-    /**
-     * Starts the device flow. Apps without a client secret pass a PKCE {@code challenge}; apps that
-     * still have a secret pass null and authenticate with it when polling.
-     */
-    public static DeviceCode deviceCode(String clientId, String challenge) throws IOException, ApiException {
-        Response response = post("/oauth/device/code", body("client_id", clientId,
-                "code_challenge", challenge, "code_challenge_method", challenge == null ? null : "S256"),
-                clientId, null);
+    /** Starts Trakt's device flow. The device flow uses the Client ID; a Client Secret is
+     * only sent later when an older Trakt app has one. */
+    public static DeviceCode deviceCode(String clientId) throws IOException, ApiException {
+        Response response = postAuth("/oauth/device/code", body("client_id", clientId), clientId, null);
         if (!response.ok()) {
             throw new ApiException(response.status, response.status == 403 || response.status == 401
                     ? "Trakt rejected this Client ID." : "Trakt couldn't start the connection. Try again.");
@@ -83,7 +81,7 @@ public final class TraktClient {
         try {
             JSONObject json = new JSONObject(response.body);
             return new DeviceCode(json.getString("device_code"), json.getString("user_code"),
-                    json.optString("verification_url", "https://trakt.tv/activate"),
+                    json.optString("verification_url", AUTH + "/activate"),
                     json.optInt("expires_in", 600), Math.max(1, json.optInt("interval", 5)));
         } catch (Exception e) {
             throw new ApiException(response.status, "Trakt sent an unexpected answer. Try again.");
@@ -91,14 +89,13 @@ public final class TraktClient {
     }
 
     /**
-     * One poll of the device flow ({@code clientSecret} or {@code verifier}, whichever the app uses; the
-     * other may be null or empty). Returns null while the user hasn't approved yet; throws for every
-     * answer that ends the attempt (expired, denied, rejected credentials). A 429 means "slow down".
+     * One poll of the device flow. The Client Secret is omitted for newer apps that do not have one.
+     * Returns null while the user hasn't approved yet; throws for terminal errors. A 429 means "slow down".
      */
-    public static Token pollToken(String clientId, String clientSecret, String deviceCode, String verifier)
+    public static Token pollToken(String clientId, String clientSecret, String deviceCode)
             throws IOException, ApiException {
-        Response response = post("/oauth/device/token", body("code", deviceCode,
-                "client_id", clientId, "client_secret", clientSecret, "code_verifier", verifier), clientId, null);
+        Response response = postAuth("/oauth/device/token", body("code", deviceCode,
+                "client_id", clientId, "client_secret", clientSecret), clientId, null);
         switch (response.status) {
             case 200: return token(response);
             case 400: return null;
@@ -114,7 +111,7 @@ public final class TraktClient {
     /** Exchanges the refresh token. Trakt issues a new refresh token each time; the old one dies. */
     public static Token refresh(String clientId, String clientSecret, String refreshToken)
             throws IOException, ApiException {
-        Response response = post("/oauth/token", body("refresh_token", refreshToken,
+        Response response = postAuth("/oauth/token", body("refresh_token", refreshToken,
                 "client_id", clientId, "client_secret", clientSecret,
                 "redirect_uri", "urn:ietf:wg:oauth:2.0:oob", "grant_type", "refresh_token"),
                 clientId, null);
@@ -125,7 +122,7 @@ public final class TraktClient {
     /** Best effort: signs the token out on Trakt's side when the user disconnects. */
     public static void revoke(String clientId, String clientSecret, String accessToken) {
         try {
-            post("/oauth/revoke", body("token", accessToken,
+            postAuth("/oauth/revoke", body("token", accessToken,
                     "client_id", clientId, "client_secret", clientSecret), clientId, null);
         } catch (Exception ignored) {
         }
@@ -151,7 +148,7 @@ public final class TraktClient {
     private static JSONObject body(String... pairs) {
         try {
             JSONObject json = new JSONObject();
-            // A secret or PKCE field that doesn't apply is left out of the request entirely.
+            // Optional credentials are omitted when an app doesn't have them.
             for (int i = 0; i + 1 < pairs.length; i += 2) {
                 if (pairs[i + 1] != null && !pairs[i + 1].isEmpty()) json.put(pairs[i], pairs[i + 1]);
             }
@@ -174,12 +171,22 @@ public final class TraktClient {
 
     private static Response post(String path, JSONObject body, String clientId, String accessToken)
             throws IOException {
-        return request("POST", path, body, clientId, accessToken);
+        return request(BASE, "POST", path, body, clientId, accessToken);
+    }
+
+    private static Response postAuth(String path, JSONObject body, String clientId, String accessToken)
+            throws IOException {
+        return request(AUTH, "POST", path, body, clientId, accessToken);
     }
 
     private static Response request(String method, String path, JSONObject body, String clientId,
                                     String accessToken) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(BASE + path).openConnection();
+        return request(BASE, method, path, body, clientId, accessToken);
+    }
+
+    private static Response request(String host, String method, String path, JSONObject body, String clientId,
+                                    String accessToken) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(host + path).openConnection();
         try {
             connection.setConnectTimeout(10_000);
             connection.setReadTimeout(15_000);

@@ -16,7 +16,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import app.template.extension.trakt.TraktClient;
-import app.template.extension.trakt.TraktPkce;
 import app.template.extension.trakt.TraktStore;
 import app.template.extension.trakt.TraktSync;
 import app.template.extension.ui.ThemedDialogPanel;
@@ -28,7 +27,7 @@ import java.io.IOException;
  * registers their own free API app and signs in with its device code (no redirect page needed).
  */
 final class TraktUi {
-    private static final String APPS_URL = "https://trakt.tv/oauth/applications";
+    private static final String APPS_URL = "https://developer.trakt.tv/apps";
 
     private TraktUi() {}
 
@@ -41,12 +40,13 @@ final class TraktUi {
     private static void setup(ModSettingsActivity context) {
         ThemedDialogPanel panel = new ThemedDialogPanel(context, "Connect Trakt");
         TextView help = panel.text("BodyMedium", panel.secondary);
-        help.setText("Trakt needs your own free API app. Create one on Trakt, set its Redirect URI to "
-                + "urn:ietf:wg:oauth:2.0:oob, then paste its Client ID below. If Trakt also shows a "
-                + "Client Secret, paste it too. New apps say \u201CNot issued\u201D and need no secret: leave it empty.");
+        help.setText("Trakt needs your own free API app. Create one on Trakt and paste its Client ID below. "
+                + "Device-code sign-in does not use the Redirect URI; if the form requires one, use "
+                + "urn:ietf:wg:oauth:2.0:oob. Older apps may also have a Client Secret; paste it if shown. "
+                + "New apps have no Client Secret, so leave that field empty.");
         help.setPadding(panel.dp(8), panel.dp(8), panel.dp(8), panel.dp(12));
         panel.body.addView(help);
-        panel.body.addView(panel.action("Open Trakt applications", false, () -> browse(context, APPS_URL)));
+        panel.body.addView(panel.action("Open Trakt developer apps", false, () -> browse(context, APPS_URL)));
 
         EditText id = field(panel, "Client ID", false);
         panel.body.addView(id);
@@ -58,11 +58,11 @@ final class TraktUi {
         panel.body.addView(panel.action("Connect", true, () -> {
             String clientId = id.getText().toString().trim();
             String clientSecret = secret.getText().toString().trim();
-            if (!clientId.matches("[A-Za-z0-9]{32,128}")) {
-                id.setError("Paste the Client ID from your Trakt app"); return;
+            if (!validCredential(clientId)) {
+                id.setError("Enter the Client ID exactly as shown in your Trakt API app."); return;
             }
-            if (!clientSecret.isEmpty() && !clientSecret.matches("[A-Za-z0-9]{32,128}")) {
-                secret.setError("That doesn\u2019t look like a Client Secret. Leave it empty if Trakt didn\u2019t issue one"); return;
+            if (!clientSecret.isEmpty() && !validCredential(clientSecret)) {
+                secret.setError("Enter the Client Secret exactly as shown, or leave it empty if Trakt didn't issue one."); return;
             }
             panel.dialog.dismiss();
             pair(context, clientId, clientSecret);
@@ -88,7 +88,7 @@ final class TraktUi {
         code.setVisibility(View.GONE);
         panel.body.addView(code);
 
-        TextView open = panel.action("Open trakt.tv/activate", true, null);
+        TextView open = panel.action("Open Trakt activation page", true, null);
         TextView copy = panel.action("Copy code", false, null);
         open.setVisibility(View.GONE);
         copy.setVisibility(View.GONE);
@@ -99,13 +99,9 @@ final class TraktUi {
         panel.dialog.setOnDismissListener(d -> cancelled[0] = true);
         panel.show(0);
 
-        // No secret means a PKCE-only app: prove who is polling with a one-time verifier instead.
-        final String verifier = clientSecret.isEmpty() ? TraktPkce.newVerifier() : null;
-        final String challenge = verifier == null ? null : TraktPkce.challenge(verifier);
-
         new Thread(() -> {
             try {
-                TraktClient.DeviceCode device = TraktClient.deviceCode(clientId, challenge);
+                TraktClient.DeviceCode device = TraktClient.deviceCode(clientId);
                 context.runOnUiThread(() -> {
                     if (cancelled[0]) return;
                     step.setText("On Trakt, enter this code and approve access:");
@@ -129,7 +125,7 @@ final class TraktUi {
                     Thread.sleep(interval);
                     if (cancelled[0]) return;
                     try {
-                        TraktClient.Token token = TraktClient.pollToken(clientId, clientSecret, device.deviceCode, verifier);
+                        TraktClient.Token token = TraktClient.pollToken(clientId, clientSecret, device.deviceCode);
                         if (token == null) continue;
                         String username = TraktClient.username(clientId, token.accessToken);
                         TraktStore.save(context, TraktStore.Credentials.create(clientId, clientSecret, token, username));
@@ -215,6 +211,17 @@ final class TraktUi {
                             panel.dialog.dismiss();
                         }, "Cancel", null)));
         panel.show(0);
+    }
+
+    /** Trakt credentials are opaque values; do not assume a fixed length or alphanumeric format. */
+    private static boolean validCredential(String value) {
+        if (value == null || value.isEmpty() || value.length() > 256) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            // Credentials are sent in HTTP headers, so accept visible ASCII only.
+            if (c < 0x21 || c > 0x7e) return false;
+        }
+        return true;
     }
 
     private static EditText field(ThemedDialogPanel panel, String hint, boolean secret) {
