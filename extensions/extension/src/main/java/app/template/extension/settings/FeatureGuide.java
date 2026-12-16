@@ -33,6 +33,12 @@ final class FeatureGuide {
                 "With IMDb trivia (personal) installed on Letterboxd 3.6.7, swipe the film tabs past Releases. "
                 + "Tap Trivia, use the category filters or Load more, and tap a spoiler to reveal it. "
                 + "The film needs an IMDb link and a connection. The first entries can load while you browse the film page.");
+        view.guideEntry("Trakt sync",
+                "With Trakt sync installed, open Trakt sync in Mods and connect your account: create a free API app on Trakt, "
+                + "paste its Client ID and Secret, then approve the code at trakt.tv/activate. After that, marking a film "
+                + "watched on its Letterboxd page, or logging it from there, marks it watched on Trakt too (and so in Stremio). "
+                + "Opening a film you already watched changes nothing. A watch made without a connection is sent the next "
+                + "time you open a film page online.");
         view.guideEntry("Runtime and Where to Watch",
                 "Use Runtime as 1h 47m to show hours and minutes. Turn on Hide Where to Watch to remove the film’s streaming list.");
         view.guideEntry("Open in player",

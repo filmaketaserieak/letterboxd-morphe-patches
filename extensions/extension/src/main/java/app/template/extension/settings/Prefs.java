@@ -53,6 +53,9 @@ public final class Prefs {
     public static final String KEY_EXTERNAL_RATINGS_ENABLED = "external_ratings_enabled";
     public static final String KEY_EXTERNAL_RATINGS_SOURCES = "external_ratings_sources";
 
+    // "Trakt sync" — the account itself lives in encrypted storage, not here.
+    public static final String KEY_TRAKT_SYNC = "trakt_sync";
+
     // "Runtime as 1h 47m" on the film page
     public static final String KEY_RUNTIME_HHMM = "runtime_hhmm";
 

@@ -18,6 +18,7 @@ import app.template.extension.artwork.ArtworkHooks;
 import app.template.extension.artwork.ArtworkStore;
 import app.template.extension.artwork.TmdbCredential;
 import app.template.extension.watch.ExternalRatings;
+import app.template.extension.trakt.TraktSync;
 import app.template.extension.trivia.ImdbTrivia;
 import app.template.extension.watch.WatchHooks;
 
@@ -351,7 +352,7 @@ public class ModSettingsActivity extends Activity {
 
     void confirmReset(boolean all) {
         ModDialog.show(this, all ? "Reset all Morphe data?" : "Reset settings?",
-                all ? "Delete your Mods settings, custom artwork, TMDB and MDBList API keys, and temporary Mods caches. "
+                all ? "Delete your Mods settings, custom artwork, TMDB, MDBList and Trakt sign-ins, and temporary Mods caches. "
                         + "Your Letterboxd account and app data stay as they are."
                     : "Restore Mods preferences to their defaults. Your custom artwork and API keys are kept.",
                 "Reset", () -> reset(all), "Cancel", null);
@@ -364,6 +365,7 @@ public class ModSettingsActivity extends Activity {
             saved &= new ArtworkStore(this).reset();
             saved &= TmdbCredential.remove(this);
             ExternalRatings.removeKey(this);
+            TraktSync.reset(this);
             ImdbTrivia.clearCache();
             ArtworkHooks.clearCache();
             File[] caches = getCodeCacheDir().listFiles((dir, name) -> name.equals("morphe-navicon.arsc")

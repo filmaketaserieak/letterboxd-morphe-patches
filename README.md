@@ -77,6 +77,22 @@ Films need an IMDb link.
 The first few entries can load while you browse the film page. Open
 **Help & About → Feature Guide** for patch requirements and more instructions.
 
+### Trakt sync
+
+With the **Trakt sync** patch, open **Letterboxd Mods → Film Pages → Trakt
+sync** and connect your Trakt account. Trakt needs your own free API app:
+create one at [trakt.tv/oauth/applications](https://trakt.tv/oauth/applications)
+with the Redirect URI `urn:ietf:wg:oauth:2.0:oob`, paste its Client ID and
+Client Secret, then enter the code shown at trakt.tv/activate.
+
+After that, marking a film watched on its Letterboxd page, or logging it from
+there, marks it watched on Trakt too, so it shows as watched in Stremio and
+anything else that reads your Trakt history. Only a change you make while the
+page is open is sent: opening a film you already watched never touches Trakt,
+and unmarking a film does not remove it from Trakt. A watch made without a
+connection is kept and sent the next time you open a film page online. The
+sign-in is stored encrypted on the device and is not part of Mods backups.
+
 ### Appearance
 
 - **Pure black (OLED)**: true-black surfaces. Elevated bits like cards and
@@ -112,6 +128,8 @@ The first few entries can load while you browse the film page. Open
 
 - **Hide Where to Watch**: removes the "Where to watch" section from a
   film's page. Off by default.
+- **Trakt sync**: connect Trakt so films you mark watched or log on their
+  page are marked watched there too. Needs the **Trakt sync** patch.
 - **Runtime as 1h 47m**: shows hours and minutes on film pages.
 - **Open in player**: adds a small icon-only button beside Trailer on a
   film's page that opens it directly in **Stremio** or **Nuvio**, your pick.

@@ -218,6 +218,10 @@ final class ModSettingsView extends ScrollView {
             column.addView(actionRow("External ratings", "Show selected ratings below streaming availability",
                     () -> ExternalRatingsUi.open((ModSettingsActivity) ctx)));
         }
+        if (app.template.extension.trakt.TraktSync.available() && ctx instanceof ModSettingsActivity) {
+            column.addView(actionRow("Trakt sync", "Mark films watched on Trakt when you mark or log them here",
+                    () -> TraktUi.open((ModSettingsActivity) ctx)));
+        }
         if (app.template.extension.alerts.ReleaseAlerts.available() && ctx instanceof ModSettingsActivity) {
             column.addView(actionRow("Release alerts", "View and check your film release reminders",
                     () -> ((ModSettingsActivity) ctx).openReleaseAlerts()));
