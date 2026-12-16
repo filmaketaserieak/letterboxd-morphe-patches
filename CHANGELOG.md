@@ -1,3 +1,9 @@
+## [1.0.2](https://github.com/filmaketaserieak/letterboxd-morphe-patches/compare/v1.0.1...v1.0.2) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* connect Trakt without a client secret ([f80f707](https://github.com/filmaketaserieak/letterboxd-morphe-patches/commit/f80f7078ee2856d24988dbcc9b3180a6df501f0d))
+
 ## [1.0.1](https://github.com/filmaketaserieak/letterboxd-morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-16)
 
 ### 🐛 Bug Fixes
