@@ -240,9 +240,9 @@ install the new patched build over your current one.
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v3.1.1](https://github.com/mvaishak/letterboxd-morphe-patches/releases/tag/v3.1.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;17 patches total
+> **[v1.0.0](https://github.com/filmaketaserieak/letterboxd-morphe-patches/releases/tag/v1.0.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;18 patches total
 <details open>
-<summary>Letterboxd&nbsp;&nbsp;•&nbsp;&nbsp;17 patches</summary>
+<summary>Letterboxd&nbsp;&nbsp;•&nbsp;&nbsp;18 patches</summary>
 <br>
 
 **Supported versions:**
@@ -268,6 +268,7 @@ install the new patched build over your current one.
 | [Profile badge](#profile-badge) | Preview a Pro, Patron, or custom badge on your own profile on this device. |  |
 | [Rating slider haptics](#rating-slider-haptics) | Feel a light tick at each half-star step as you drag the rating slider. |  |
 | [Smooth film credits tabs](#smooth-film-credits-tabs) | Shows already-loaded cast and crew credits immediately when switching film detail tabs. |  |
+| [Trakt sync](#trakt-sync) | Marks films watched on Trakt when you mark them watched or log them on their Letterboxd page. Connect your Trakt account from Letterboxd Mods > Trakt sync. |  |
 | [Where to Watch](#where-to-watch) | Shows JustWatch offers for streaming services you select in the film’s Availability page. |  |
 
 </details>

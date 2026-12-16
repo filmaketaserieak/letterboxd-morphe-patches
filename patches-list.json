@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.1.1",
+  "version": "1.0.0",
   "patches": [
     {
       "name": "Adult posters",
@@ -541,6 +541,41 @@
               "minSdk": null,
               "description": null
             },
+            {
+              "version": "3.6.7",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "3.6.9",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Trakt sync",
+      "description": "Marks films watched on Trakt when you mark them watched or log them on their Letterboxd page. Connect your Trakt account from Letterboxd Mods > Trakt sync.",
+      "default": false,
+      "dependencies": [
+        "BytecodePatch"
+      ],
+      "compatiblePackages": [
+        {
+          "packageName": "com.letterboxd.letterboxd",
+          "name": "Letterboxd",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#FF8000",
+          "signatures": null,
+          "targets": [
             {
               "version": "3.6.7",
               "versionCodes": null,
