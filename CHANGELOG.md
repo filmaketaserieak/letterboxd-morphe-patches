@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/filmaketaserieak/letterboxd-morphe-patches/compare/v1.0.2...v1.1.0) (2026-12-20)
+
+### ✨ New Features
+
+* share watchlist with Trakt ([69bb603](https://github.com/filmaketaserieak/letterboxd-morphe-patches/commit/69bb603924dc50b58a8172ed7d3e03cd7bb8dbf9))
+
 ## [1.0.2](https://github.com/filmaketaserieak/letterboxd-morphe-patches/compare/v1.0.1...v1.0.2) (2026-12-16)
 
 ### 🐛 Bug Fixes
