@@ -24,16 +24,16 @@ import java.util.concurrent.Executors;
 
 /**
  * "Trakt sync" — marks a film watched on Trakt when it flips from unwatched to watched on its
- * Letterboxd page (the eye, or a log saved from that page). Injected at the top of
- * {@code FilmHeaderFragment.onViewCreated}.
+ * Letterboxd page (the eye, or a log saved from that page), and mirrors adding it to or removing it
+ * from the watchlist. Injected at the top of {@code FilmHeaderFragment.onViewCreated}.
  *
  * <p>While a film page is on screen a once-a-second poll reads the film's viewing relationship from
  * {@code FilmViewModel} (the same reflection path "Hide ratings until watched" uses). The last state
  * seen for each film is remembered for the life of the process, so a log saved on a screen layered
- * over the film page is still noticed when that page comes back. Only an observed
- * unwatched-to-watched change syncs: opening a film you already watched never writes to Trakt.
+ * over the film page is still noticed when that page comes back. Only an observed change syncs:
+ * opening a film you already watched, or already have on your watchlist, never writes to Trakt.
  *
- * <p>Each sync is written to a small on-disk queue first, stamped with the moment it was noticed,
+ * <p>Each change is written to a small on-disk queue first, stamped with the moment it was noticed,
  * and removed only after Trakt accepts it. A film logged in a cinema with no signal goes out the next
  * time a film page is opened with a connection.
  */
@@ -54,12 +54,19 @@ public final class TraktSync {
     private static final Object FLUSH = new Object();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
+    private static final String OP_HISTORY = "history";
+    private static final String OP_WATCHLIST = "watchlist";
+    private static final String OP_UNWATCHLIST = "unwatchlist";
+
     private static final class Seen {
         final boolean watched;
+        /** Null when the watchlist state couldn't be read. */
+        final Boolean watchlist;
         final long since;
 
-        Seen(boolean watched, long since) {
+        Seen(boolean watched, Boolean watchlist, long since) {
             this.watched = watched;
+            this.watchlist = watchlist;
             this.since = since;
         }
     }
@@ -72,7 +79,8 @@ public final class TraktSync {
     };
     private static final Map<String, Long> RECENT_SYNCS = new LinkedHashMap<>();
 
-    private static Method mGetViewModel, mGetFilm, mGetRelationship, mGetValue, mGetWatched;
+    private static Method mGetViewModel, mGetFilm, mGetRelationship, mGetValue, mGetWatched, mGetWatchlist;
+    private static boolean watchlistSearched;
     private static boolean available;
 
     private TraktSync() {}
@@ -161,16 +169,47 @@ public final class TraktSync {
 
         long now = System.currentTimeMillis();
         boolean isWatched = (Boolean) watched;
+        Boolean onWatchlist = watchlist(relationship);
         Seen before = LAST.get(id);
         if (before == null) {
-            LAST.put((String) id, new Seen(isWatched, now));
+            LAST.put((String) id, new Seen(isWatched, onWatchlist, now));
             return;
         }
-        if (before.watched == isWatched) return;
-        LAST.put((String) id, new Seen(isWatched, before.since));
-        if (isWatched && now - before.since >= LOAD_GRACE_MS) {
-            Context context = fragment.getContext();
-            if (context != null) markWatched(context.getApplicationContext(), film, (String) id, now);
+        LAST.put((String) id, new Seen(isWatched, onWatchlist != null ? onWatchlist : before.watchlist, before.since));
+        if (now - before.since < LOAD_GRACE_MS) return;
+
+        Context context = fragment.getContext();
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        boolean markedNow = isWatched && !before.watched;
+        if (markedNow) record(app, film, (String) id, now, OP_HISTORY, false);
+        if (before.watchlist != null && onWatchlist != null && !before.watchlist.equals(onWatchlist)) {
+            // Letterboxd takes a film off the watchlist when you log it; that removal rides along silently.
+            record(app, film, (String) id, now, onWatchlist ? OP_WATCHLIST : OP_UNWATCHLIST,
+                    markedNow && !onWatchlist);
+        }
+    }
+
+    /** The film's watchlist flag, found by name because it isn't used anywhere else in the patches. */
+    private static Boolean watchlist(Object relationship) {
+        try {
+            if (!watchlistSearched) {
+                watchlistSearched = true;
+                for (Method method : relationship.getClass().getMethods()) {
+                    Class<?> type = method.getReturnType();
+                    if (method.getParameterCount() == 0
+                            && method.getName().toLowerCase(java.util.Locale.ROOT).contains("watchlist")
+                            && (type == boolean.class || type == Boolean.class)) {
+                        mGetWatchlist = method;
+                        break;
+                    }
+                }
+            }
+            if (mGetWatchlist == null) return null;
+            Object value = mGetWatchlist.invoke(relationship);
+            return value instanceof Boolean ? (Boolean) value : null;
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -217,12 +256,36 @@ public final class TraktSync {
 
     // --- syncing ---------------------------------------------------------------
 
-    private static void markWatched(Context app, Object film, String filmId, long now) {
-        Long last = RECENT_SYNCS.get(filmId);
-        if (last != null && now - last < DUPLICATE_WINDOW_MS) return;
-        RECENT_SYNCS.put(filmId, now);
-        if (RECENT_SYNCS.size() > 32) RECENT_SYNCS.remove(RECENT_SYNCS.keySet().iterator().next());
+    private static void record(Context app, Object film, String filmId, long now, String op, boolean quiet) {
+        if (!OP_HISTORY.equals(op) && !Prefs.getBoolean(Prefs.KEY_TRAKT_WATCHLIST, true)) return;
+        if (OP_HISTORY.equals(op)) {
+            // Unmarking and re-marking a film within moments is one watch, not two. Watchlist changes
+            // always alternate (add, remove, add) so every one is kept and Trakt ends in the same state.
+            Long last = RECENT_SYNCS.get(filmId);
+            if (last != null && now - last < DUPLICATE_WINDOW_MS) return;
+            RECENT_SYNCS.put(filmId, now);
+            if (RECENT_SYNCS.size() > 32) RECENT_SYNCS.remove(RECENT_SYNCS.keySet().iterator().next());
+        }
 
+        JSONObject movie = movie(film, OP_HISTORY.equals(op) ? TraktPayload.watchedAt(now) : null);
+        if (movie == null) return;
+
+        Object name = call(film, "getName");
+        final String title = name instanceof String ? (String) name : "Film";
+        final String done = OP_HISTORY.equals(op) ? "Marked \u201C" + title + "\u201D watched on Trakt"
+                : OP_WATCHLIST.equals(op) ? "Added \u201C" + title + "\u201D to your Trakt watchlist"
+                : "Removed \u201C" + title + "\u201D from your Trakt watchlist";
+        enqueue(app, op, movie);
+        IO.execute(() -> {
+            Outcome outcome = flush(app);
+            toast(app, outcome == Outcome.SENT ? (quiet ? null : done)
+                    : outcome == Outcome.RETRY ? "Trakt unreachable \u2014 will retry"
+                    : outcome == Outcome.LIMIT ? "Trakt refused it: your watchlist is full" : null);
+        });
+    }
+
+    /** The film as Trakt wants it, from the ids in Letterboxd's own links. Null if nothing identifies it. */
+    private static JSONObject movie(Object film, String watchedAt) {
         String tmdb = null, imdb = null;
         Object links = call(film, "getLinks");
         if (links instanceof Iterable) {
@@ -242,68 +305,103 @@ public final class TraktSync {
         }
         Object name = call(film, "getName");
         Object year = call(film, "getReleaseYear");
-        JSONObject movie;
         try {
-            movie = TraktPayload.movie(tmdb, imdb, name instanceof String ? (String) name : null,
-                    year instanceof Integer ? (Integer) year : 0, TraktPayload.watchedAt(now));
+            return TraktPayload.movie(tmdb, imdb, name instanceof String ? (String) name : null,
+                    year instanceof Integer ? (Integer) year : 0, watchedAt);
         } catch (Exception e) {
-            return;
+            return null;
         }
-        if (movie == null) return;
-
-        final String title = name instanceof String ? (String) name : "Film";
-        enqueue(app, movie);
-        IO.execute(() -> {
-            Outcome outcome = flush(app);
-            toast(app, outcome == Outcome.SENT ? "Marked “" + title + "” watched on Trakt"
-                    : outcome == Outcome.RETRY ? "Trakt unreachable — will retry" : null);
-        });
     }
 
     private static void flushLater(Context app) {
         IO.execute(() -> {
             if (pending(app).length() > 0 && flush(app) == Outcome.SENT) {
-                toast(app, "Sent your pending watches to Trakt");
+                toast(app, "Sent your pending changes to Trakt");
             }
         });
     }
 
-    private enum Outcome { SENT, RETRY, NOTHING }
+    private enum Outcome { SENT, RETRY, LIMIT, NOTHING }
 
-    /** Sends everything queued. Runs on {@link #IO}. */
+    private static String pathFor(String op) {
+        return OP_WATCHLIST.equals(op) ? TraktClient.WATCHLIST
+                : OP_UNWATCHLIST.equals(op) ? TraktClient.WATCHLIST_REMOVE : TraktClient.HISTORY;
+    }
+
+    /** Queue entries are {@code {"op":..., "movie":{...}}}; the first release stored bare watch objects. */
+    private static String opOf(Object item) {
+        return item instanceof JSONObject ? ((JSONObject) item).optString("op", OP_HISTORY) : OP_HISTORY;
+    }
+
+    private static JSONObject movieOf(Object item) {
+        if (!(item instanceof JSONObject)) return null;
+        JSONObject entry = (JSONObject) item;
+        JSONObject movie = entry.optJSONObject("movie");
+        return movie != null ? movie : entry;
+    }
+
+    /**
+     * Sends everything queued, in order, one request per run of the same kind. Runs on {@link #IO}.
+     * Stops at the first run Trakt can't take right now so order is kept for the retry.
+     */
     private static Outcome flush(Context app) {
         synchronized (FLUSH) {
             try {
-                JSONArray movies = pending(app);
-                int sending = movies.length();
-                if (sending == 0) return Outcome.NOTHING;
+                JSONArray items = pending(app);
+                int total = items.length();
+                if (total == 0) return Outcome.NOTHING;
                 TraktStore.Credentials credentials = TraktStore.get(app);
                 if (credentials == null) return Outcome.NOTHING;
+                TraktStore.Credentials[] account = {fresh(app, credentials, false)};
 
-                credentials = fresh(app, credentials, false);
-                TraktClient.Response response = TraktClient.addHistory(credentials.clientId,
-                        credentials.accessToken, TraktPayload.history(movies));
-                if (response.status == 401) {
-                    credentials = fresh(app, credentials, true);
-                    if (credentials == null) return Outcome.RETRY;
-                    response = TraktClient.addHistory(credentials.clientId, credentials.accessToken,
-                            TraktPayload.history(movies));
+                int done = 0;
+                boolean sent = false, limited = false;
+                try {
+                    while (done < total) {
+                        String op = opOf(items.opt(done));
+                        JSONArray movies = new JSONArray();
+                        int end = done;
+                        while (end < total && opOf(items.opt(end)).equals(op)) {
+                            JSONObject movie = movieOf(items.opt(end));
+                            if (movie != null) movies.put(movie);
+                            end++;
+                        }
+                        if (movies.length() > 0) {
+                            TraktClient.Response response = send(app, account, pathFor(op), movies);
+                            if (response.ok()) {
+                                // Films Trakt couldn't match will never match; don't keep retrying them.
+                                sent = true;
+                            } else if (response.status == 420) {
+                                limited = true; // account limit (a full watchlist): retrying can't help
+                            } else if (response.status != 400 && response.status != 404 && response.status != 422) {
+                                break; // rate limited, server trouble or signed out: try this run again later
+                            }
+                        }
+                        done = end;
+                    }
+                } catch (Exception offline) {
+                    // Whatever was accepted before the failure is still removed below.
                 }
-                if (response.ok()) {
-                    // Films Trakt couldn't match will never match; don't keep retrying them.
-                    dropFirst(app, sending);
-                    return Outcome.SENT;
-                }
-                // A request Trakt rejects as malformed or unprocessable would fail forever.
-                if (response.status == 400 || response.status == 404 || response.status == 422) {
-                    dropFirst(app, sending);
-                    return Outcome.NOTHING;
-                }
-                return Outcome.RETRY;
+                dropFirst(app, done);
+                if (done < total) return Outcome.RETRY;
+                return limited ? Outcome.LIMIT : sent ? Outcome.SENT : Outcome.NOTHING;
             } catch (Throwable e) {
                 return Outcome.RETRY;
             }
         }
+    }
+
+    private static TraktClient.Response send(Context app, TraktStore.Credentials[] account, String path,
+                                             JSONArray movies) throws Exception {
+        JSONObject body = TraktPayload.history(movies);
+        TraktClient.Response response = TraktClient.sync(path, account[0].clientId, account[0].accessToken, body);
+        if (response.status == 401) {
+            TraktStore.Credentials renewed = fresh(app, account[0], true);
+            if (renewed == null) return response;
+            account[0] = renewed;
+            response = TraktClient.sync(path, renewed.clientId, renewed.accessToken, body);
+        }
+        return response;
     }
 
     /** Renews the access token when it is close to expiry (or {@code force}d after a 401). */
@@ -335,12 +433,18 @@ public final class TraktSync {
         }
     }
 
-    private static synchronized void enqueue(Context app, JSONObject movie) {
+    private static synchronized void enqueue(Context app, String op, JSONObject movie) {
+        JSONObject entry = new JSONObject();
+        try {
+            entry.put("op", op).put("movie", movie);
+        } catch (Exception impossible) {
+            return;
+        }
         JSONArray all = pending(app);
         JSONArray kept = new JSONArray();
         int from = Math.max(0, all.length() - (MAX_PENDING - 1));
         for (int i = from; i < all.length(); i++) kept.put(all.opt(i));
-        kept.put(movie);
+        kept.put(entry);
         queue(app).edit().putString(QUEUE_KEY, kept.toString()).commit();
     }
 
@@ -359,7 +463,7 @@ public final class TraktSync {
         queue(app).edit().remove(QUEUE_KEY).commit();
     }
 
-    /** Number of watches still waiting to reach Trakt. */
+    /** Number of changes still waiting to reach Trakt. */
     public static int pendingCount(Context app) {
         return pending(app.getApplicationContext()).length();
     }

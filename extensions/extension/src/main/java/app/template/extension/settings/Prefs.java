@@ -55,6 +55,7 @@ public final class Prefs {
 
     // "Trakt sync" — the account itself lives in encrypted storage, not here.
     public static final String KEY_TRAKT_SYNC = "trakt_sync";
+    public static final String KEY_TRAKT_WATCHLIST = "trakt_watchlist";
 
     // "Runtime as 1h 47m" on the film page
     public static final String KEY_RUNTIME_HHMM = "runtime_hhmm";

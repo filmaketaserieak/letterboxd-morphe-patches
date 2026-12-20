@@ -20,6 +20,10 @@ public final class TraktPayloadTest {
         require(!withIds.has("title"), "ids make title unnecessary");
         require("2026-12-16T08:13:00Z".equals(withIds.getString("watched_at")), "watched_at carried");
 
+        JSONObject watchlistItem = TraktPayload.movie("603", null, "The Matrix", 1999, null);
+        require(!watchlistItem.has("watched_at"), "no watched_at on a watchlist item");
+        require(watchlistItem.getJSONObject("ids").getLong("tmdb") == 603L, "watchlist item keeps its ids");
+
         JSONObject onlyImdb = TraktPayload.movie(null, "tt0133093", null, 0, "2026-12-16T08:13:00Z");
         require(!onlyImdb.getJSONObject("ids").has("tmdb"), "missing tmdb omitted");
 

@@ -55,6 +55,7 @@ public final class ConfigTransfer {
         KEYS.put(Prefs.KEY_EXTERNAL_RATINGS_ENABLED, BOOL);
         KEYS.put(Prefs.KEY_EXTERNAL_RATINGS_SOURCES, STR);
         KEYS.put(Prefs.KEY_TRAKT_SYNC, BOOL);
+        KEYS.put(Prefs.KEY_TRAKT_WATCHLIST, BOOL);
         KEYS.put(Prefs.KEY_RUNTIME_HHMM, BOOL);
         KEYS.put(Prefs.KEY_OPEN_IN_PLAYER, BOOL);
         KEYS.put(Prefs.KEY_STREAMING_APP, STR);

@@ -34,8 +34,9 @@ public final class TraktPayload {
     }
 
     /**
-     * One pending watch: Letterboxd film identity plus the moment it was marked watched.
-     * Ids are preferred by Trakt; title and year are only a fallback when neither id is known.
+     * One film as Trakt wants it: Letterboxd film identity plus, for a watch, the moment it was marked
+     * watched ({@code watchedAt} is null for watchlist changes). Ids are preferred by Trakt; title and
+     * year are only a fallback when neither id is known.
      */
     public static JSONObject movie(String tmdb, String imdb, String title, int year, String watchedAt)
             throws JSONException {
@@ -43,7 +44,7 @@ public final class TraktPayload {
         if (tmdb != null) ids.put("tmdb", Long.parseLong(tmdb));
         if (imdb != null) ids.put("imdb", imdb);
         JSONObject movie = new JSONObject();
-        movie.put("watched_at", watchedAt);
+        if (watchedAt != null) movie.put("watched_at", watchedAt);
         if (ids.length() > 0) {
             movie.put("ids", ids);
         } else if (title != null && !title.isEmpty()) {

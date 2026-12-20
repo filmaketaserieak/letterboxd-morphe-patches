@@ -10,7 +10,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Minimal Trakt API v2 client: OAuth device flow, token refresh, and {@code /sync/history}.
+ * Minimal Trakt API v2 client: OAuth device flow, token refresh, and the {@code /sync} history and watchlist calls.
  * OAuth requests use auth.trakt.tv; API requests use api.trakt.tv.
  * Every call blocks, so callers run it off the main thread.
  */
@@ -141,8 +141,14 @@ public final class TraktClient {
         }
     }
 
-    public static Response addHistory(String clientId, String accessToken, JSONObject body) throws IOException {
-        return post("/sync/history", body, clientId, accessToken);
+    public static final String HISTORY = "/sync/history";
+    public static final String WATCHLIST = "/sync/watchlist";
+    public static final String WATCHLIST_REMOVE = "/sync/watchlist/remove";
+
+    /** {@code POST} one of {@link #HISTORY}, {@link #WATCHLIST} or {@link #WATCHLIST_REMOVE}. */
+    public static Response sync(String path, String clientId, String accessToken, JSONObject body)
+            throws IOException {
+        return post(path, body, clientId, accessToken);
     }
 
     private static JSONObject body(String... pairs) {

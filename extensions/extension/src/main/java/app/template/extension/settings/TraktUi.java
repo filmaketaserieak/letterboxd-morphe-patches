@@ -176,7 +176,7 @@ final class TraktUi {
                 ? "Connected as " + account.username : "Connected to Trakt");
         int waiting = TraktSync.pendingCount(context);
         if (waiting > 0) {
-            text.append("\n").append(waiting).append(waiting == 1 ? " watch is" : " watches are")
+            text.append("\n").append(waiting).append(waiting == 1 ? " change is" : " changes are")
                     .append(" waiting for a connection and will be sent the next time you open a film page.");
         }
         status.setText(text);
@@ -192,15 +192,26 @@ final class TraktUi {
         box.setOnCheckedChangeListener((button, value) -> Prefs.putBoolean(Prefs.KEY_TRAKT_SYNC, value));
         panel.body.addView(box);
 
+        CheckBox list = new CheckBox(context);
+        list.setText("Share the watchlist with Trakt");
+        list.setTextColor(panel.primary);
+        list.setButtonTintList(ColorStateList.valueOf(panel.accent));
+        list.setChecked(Prefs.getBoolean(Prefs.KEY_TRAKT_WATCHLIST, true));
+        list.setMinHeight(panel.dp(48));
+        list.setPaddingRelative(panel.dp(8), 0, panel.dp(8), 0);
+        list.setOnCheckedChangeListener((button, value) -> Prefs.putBoolean(Prefs.KEY_TRAKT_WATCHLIST, value));
+        panel.body.addView(list);
+
         TextView note = panel.text("BodyMedium", panel.secondary);
-        note.setText("A film is sent when you mark it watched, or log it, from its page. "
-                + "Opening a film you already watched never changes Trakt, and unmarking it doesn’t remove it from Trakt.");
+        note.setText("A film is sent when you mark it watched, or log it, from its page. Adding a film to your "
+                + "watchlist, or taking it off, is mirrored on Trakt the same way. Opening a film you already "
+                + "watched or saved never changes Trakt, and unmarking a watch doesn’t remove it from Trakt.");
         note.setPadding(panel.dp(8), panel.dp(8), panel.dp(8), panel.dp(12));
         panel.body.addView(note);
 
         panel.body.addView(panel.action("Disconnect Trakt", false, () ->
                 ModDialog.show(context, "Disconnect Trakt?",
-                        "Films will stop syncing. Your Trakt history stays as it is.",
+                        "Films will stop syncing. Your Trakt history and watchlist stay as they are.",
                         "Disconnect", () -> {
                             TraktStore.Credentials current = TraktStore.get(context);
                             if (current != null) {

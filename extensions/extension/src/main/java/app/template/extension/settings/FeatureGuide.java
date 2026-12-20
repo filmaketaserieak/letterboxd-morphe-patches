@@ -37,7 +37,8 @@ final class FeatureGuide {
                 "With Trakt sync installed, open Trakt sync in Mods and connect your account: create a free API app on Trakt, "
                 + "paste its Client ID (and the Client Secret only if Trakt issued one), then approve the code at trakt.tv/activate. After that, marking a film "
                 + "watched on its Letterboxd page, or logging it from there, marks it watched on Trakt too (and so in Stremio). "
-                + "Opening a film you already watched changes nothing. A watch made without a connection is sent the next "
+                + "Adding a film to your watchlist, or taking it off, is mirrored on your Trakt watchlist (you can switch that off). "
+                + "Opening a film you already watched or saved changes nothing. A change made without a connection is sent the next "
                 + "time you open a film page online.");
         view.guideEntry("Runtime and Where to Watch",
                 "Use Runtime as 1h 47m to show hours and minutes. Turn on Hide Where to Watch to remove the film’s streaming list.");
